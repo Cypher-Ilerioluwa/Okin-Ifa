@@ -720,8 +720,6 @@ section{ padding:clamp(56px,9vw,104px) var(--gutter); }
   .odu-marks{ gap:22px; }
 }
 @media (hover:none){ .svc:hover,.card:hover,.offering:hover,.topics li:hover{ transform:none; } .cursor-ember{ display:none; } }
-.notfound{ overflow:hidden; position:relative; }
-@media (max-width:640px){ .notfound-ring{ width:320px !important; height:320px !important; right:-140px !important; } }
 @media (max-width:640px){ .hero-medallion{ max-width:230px; } .hero{ padding-top:104px; } }
 
 /* ============================================================
@@ -823,3 +821,48 @@ section{ padding:clamp(56px,9vw,104px) var(--gutter); }
 /* very narrow phones: keep form columns from forcing sideways scroll */
 form *{ min-width:0; }
 @media (max-width:420px){ .form-grid,.form-row,.field-row{ grid-template-columns:1fr !important; } }
+
+
+/* ============================================================
+   404 page
+   ============================================================ */
+.notfound{ position:relative; overflow:hidden; flex-direction:row; align-items:center; justify-content:space-between; gap:clamp(32px,6vw,96px); max-width:none; padding-inline:max(var(--gutter),calc((100vw - var(--maxw))/2)); }
+.notfound::after{ display:none; }
+.notfound-inner{ position:relative; z-index:2; max-width:600px; }
+.notfound .lede{ max-width:46ch; }
+.notfound-links{ display:flex; flex-wrap:wrap; gap:0.5rem 1.6rem; margin-top:clamp(1.8rem,5svh,3rem); padding-top:1.4rem; border-top:1px solid var(--line-dark); }
+.notfound-links a{ color:var(--taupe); text-decoration:none; font-size:0.95rem; padding:0.35rem 0; border-bottom:1px solid transparent; transition:color .25s var(--ease), border-color .25s var(--ease); }
+.notfound-links a:hover{ color:var(--gold-1); border-color:var(--gold-1); }
+.notfound-seal{ position:relative; flex:none; width:clamp(200px,28vw,340px); aspect-ratio:1; display:grid; place-items:center; }
+.notfound-seal img{ width:62%; height:auto; aspect-ratio:1; border-radius:50%; position:relative; z-index:2; box-shadow:0 24px 60px -20px rgba(0,0,0,.7), 0 0 0 2px rgba(239,198,111,.35); }
+.notfound-seal .ring{ position:absolute; border-radius:50%; border:1px solid rgba(239,198,111,.35); }
+.notfound-seal .r1{ inset:0; }
+.notfound-seal .r2{ inset:11%; border-style:dashed; border-color:rgba(134,201,162,.35); animation:spin 80s linear infinite; }
+@keyframes spin{ to{ transform:rotate(360deg); } }
+@media (max-width:860px){
+  .notfound{ flex-direction:column-reverse; align-items:flex-start; justify-content:center; gap:28px; }
+  .notfound-seal{ width:min(38vw,150px); }
+}
+@media (max-height:600px){ .notfound-seal{ display:none; } }
+@media (prefers-reduced-motion:reduce){ .notfound-seal .r2{ animation:none; } }
+
+/* Ghost buttons must be legible on every dark hero, not only .hero */
+.page-hero .btn-ghost{ color:var(--ivory); border-color:rgba(251,246,236,0.4); background:transparent; }
+.page-hero .btn-ghost:hover{ background:rgba(251,246,236,0.08); border-color:var(--gold-1); color:var(--gold-1); }
+
+/* Inner pages: compact hero so content starts above the fold (home keeps the full-height hero) */
+.page-hero{ min-height:clamp(380px,60svh,600px); }
+.page-hero h1{ max-width:30ch; }
+.notfound{ min-height:100svh; }
+
+/* Form feedback + states */
+.form-status{ line-height:1.5; }
+.form-status.ok{ color:var(--forest); font-weight:600; }
+.form-status.error{ color:var(--brick); }
+.form-status .inline-link{ text-decoration:underline; text-underline-offset:3px; }
+.btn[disabled]{ opacity:.6; cursor:progress; transform:none; }
+.field input:focus,.field select:focus,.field textarea:focus{ outline:3px solid var(--gold-2); outline-offset:1px; }
+/* The form sits on a dark panel: use light, high-contrast status colours */
+.form-status.ok{ color:var(--gold-1); }
+.form-status.error{ color:#ffb4a0; }
+.form-status .inline-link{ color:var(--gold-1); }

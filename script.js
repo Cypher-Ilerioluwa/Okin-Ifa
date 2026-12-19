@@ -154,66 +154,87 @@
     });
   });
 
-  /* Contact / booking form — submits to Netlify Forms via AJAX */
+  /* Contact / booking form: posts JSON to /api/consult. If delivery fails for any reason,
+     the visitor is offered a pre-filled WhatsApp message so no request is lost. */
   var form = document.getElementById("consult-form");
   if (form) {
-    var encode = function (data) {
-      return Object.keys(data)
-        .map(function (key) {
-          return encodeURIComponent(key) + "=" + encodeURIComponent(data[key]);
-        })
-        .join("&");
+    var status = document.getElementById("form-status");
+    var submitBtn = form.querySelector('button[type="submit"]');
+    var WA = "2349165035248";
+
+    var show = function (msg, kind) {
+      status.textContent = msg;
+      status.classList.remove("ok", "error");
+      if (kind) status.classList.add(kind);
+    };
+    var label = function (id) {
+      var el = form.querySelector("#" + id);
+      return el && el.options ? el.options[el.selectedIndex].text : (el ? el.value : "");
+    };
+    var whatsappLink = function () {
+      var t = "Hello, I would like to request a consultation.\n" +
+        "Name: " + form.querySelector("#name").value.trim() + "\n" +
+        "Phone: " + form.querySelector("#phone").value.trim() + "\n" +
+        "Service: " + label("service") + "\n" +
+        "Format: " + label("mode") + "\n" +
+        "Location: " + label("location") +
+        (form.querySelector("#message").value.trim() ? "\nNote: " + form.querySelector("#message").value.trim() : "");
+      return "https://wa.me/" + WA + "?text=" + encodeURIComponent(t);
+    };
+    var showFallback = function () {
+      status.classList.remove("ok");
+      status.classList.add("error");
+      status.textContent = "We couldn't send your request just now. Nothing has been lost. ";
+      var a = document.createElement("a");
+      a.href = whatsappLink();
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.className = "inline-link";
+      a.textContent = "Send it on WhatsApp instead";
+      status.appendChild(a);
     };
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      var status = document.getElementById("form-status");
-      var name = form.querySelector("#name");
-      var required = form.querySelectorAll("[required]");
       var valid = true;
-
-      required.forEach(function (field) {
-        if (!field.value.trim()) {
-          valid = false;
-          field.style.borderColor = "#b34a35";
-        } else {
-          field.style.borderColor = "";
-        }
+      form.querySelectorAll("[required]").forEach(function (field) {
+        var bad = !field.value.trim();
+        field.style.borderColor = bad ? "#b34a35" : "";
+        field.setAttribute("aria-invalid", bad ? "true" : "false");
+        if (bad) valid = false;
       });
-
+      var email = form.querySelector("#email");
+      if (email.value.trim() && !email.checkValidity()) { valid = false; email.style.borderColor = "#b34a35"; }
       if (!valid) {
-        status.textContent = "Please fill in the highlighted fields before sending.";
-        status.classList.remove("ok");
-        status.classList.add("error");
+        show("Please complete the highlighted fields. Name and phone are required, and any email must be valid.", "error");
+        var first = form.querySelector('[aria-invalid="true"], #email[style*="border-color"]');
+        if (first) first.focus();
         return;
       }
 
-      var formData = {};
-      new FormData(form).forEach(function (value, key) {
-        formData[key] = value;
-      });
+      var payload = {};
+      new FormData(form).forEach(function (v, k) { payload[k] = v; });
 
-      status.textContent = "Sending your request…";
-      status.classList.remove("ok", "error");
+      submitBtn.disabled = true;
+      show("Sending your request…");
 
-      fetch("/", {
+      fetch("/api/consult", {
         method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: encode(formData)
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       })
-        .then(function (response) {
-          if (!response.ok) throw new Error("Network response was not ok");
-          status.textContent =
-            "Thank you, " + (name ? name.value.split(" ")[0] : "") +
-            ". Your request has been received — expect a reply from the temple within one to two days.";
-          status.classList.add("ok");
+        .then(function (res) {
+          if (!res.ok) throw new Error("status " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (!data.ok) throw new Error("rejected");
+          var first = form.querySelector("#name").value.trim().split(" ")[0];
+          show("Thank you, " + first + ". Your request has been received. Expect a reply from the temple within one to two days.", "ok");
           form.reset();
         })
-        .catch(function () {
-          status.textContent =
-            "Something went wrong sending your request. Please try again, or reach us directly by phone or WhatsApp.";
-          status.classList.add("error");
-        });
+        .catch(function () { showFallback(); })
+        .then(function () { submitBtn.disabled = false; });
     });
   }
 
