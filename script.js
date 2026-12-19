@@ -238,6 +238,150 @@
     });
   }
 
+  /* ============================================================
+     Hero motion: seal, glow, embers, split headline, parallax,
+     magnetic buttons, and a header that tucks away on scroll down
+     ============================================================ */
+  var heroes = document.querySelectorAll(".hero, .page-hero");
+  var fine = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+
+  /* Headline: wrap each word so it can rise out of a mask */
+  document.querySelectorAll(".hero h1, .page-hero h1").forEach(function (h1) {
+    var idx = 0;
+    (function walk(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) {
+          var parts = n.nodeValue.split(/(\s+)/);
+          var frag = document.createDocumentFragment();
+          parts.forEach(function (p) {
+            if (!p) return;
+            if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(" ")); return; }
+            var outer = document.createElement("span");
+            outer.className = "w";
+            var inner = document.createElement("span");
+            inner.style.setProperty("--i", idx++);
+            inner.textContent = p;
+            outer.appendChild(inner);
+            frag.appendChild(outer);
+          });
+          node.replaceChild(frag, n);
+        } else if (n.nodeType === 1) {
+          walk(n);
+        }
+      });
+    })(h1);
+    h1.classList.add("is-split");
+  });
+
+  heroes.forEach(function (hero) {
+    /* Seal for inner pages (home and 404 already have their own) */
+    if (hero.classList.contains("page-hero") && !hero.querySelector(".hero-medallion, .notfound-seal")) {
+      var seal = document.createElement("div");
+      seal.className = "hero-medallion page-seal";
+      seal.setAttribute("aria-hidden", "true");
+      seal.innerHTML = '<div class="medallion-ring r1"><span class="bead"></span></div><div class="medallion-ring r2"><span class="bead"></span></div><div class="medallion-ring r3"></div><img src="/logo-480.webp" alt="" width="480" height="480">';
+      hero.appendChild(seal);
+    }
+    var glow = document.createElement("div");
+    glow.className = "hero-glow";
+    glow.setAttribute("aria-hidden", "true");
+    hero.insertBefore(glow, hero.firstChild);
+
+    /* Parallax + magnetic buttons (mouse only) */
+    if (fine && !reduceMotion) {
+      var layers = hero.querySelectorAll(".hero-medallion");
+      hero.addEventListener("pointermove", function (e) {
+        var r = hero.getBoundingClientRect();
+        var nx = (e.clientX - r.left) / r.width - 0.5;
+        var ny = (e.clientY - r.top) / r.height - 0.5;
+        layers.forEach(function (l) {
+          l.style.setProperty("--px", (-nx * 26).toFixed(1) + "px");
+          l.style.setProperty("--py", (-ny * 20).toFixed(1) + "px");
+        });
+      });
+      hero.addEventListener("pointerleave", function () {
+        layers.forEach(function (l) { l.style.setProperty("--px", "0px"); l.style.setProperty("--py", "0px"); });
+      });
+      hero.querySelectorAll(".btn").forEach(function (b) {
+        b.addEventListener("pointermove", function (e) {
+          var r = b.getBoundingClientRect();
+          b.style.setProperty("--mx", ((e.clientX - r.left - r.width / 2) * 0.12).toFixed(1) + "px");
+          b.style.setProperty("--my", ((e.clientY - r.top - r.height / 2) * 0.2).toFixed(1) + "px");
+        });
+        b.addEventListener("pointerleave", function () { b.style.setProperty("--mx", "0px"); b.style.setProperty("--my", "0px"); });
+      });
+    }
+
+    /* Rising embers: canvas, runs only while the hero is on screen */
+    if (!reduceMotion) {
+      var cv = document.createElement("canvas");
+      cv.className = "hero-embers";
+      cv.setAttribute("aria-hidden", "true");
+      hero.insertBefore(cv, glow.nextSibling);
+      var ctx = cv.getContext("2d");
+      if (!ctx) return;
+      var W = 0, H = 0, dpr = 1, parts = [], running = false, visible = false, last = 0;
+      var size = function () {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = hero.clientWidth; H = hero.clientHeight;
+        cv.width = W * dpr; cv.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var n = Math.round(Math.min(46, Math.max(14, W / 34)));
+        while (parts.length < n) parts.push(spawn(true));
+        parts.length = n;
+      };
+      var spawn = function (anywhere) {
+        return { x: Math.random() * (W || 1), y: anywhere ? Math.random() * (H || 1) : (H || 1) + 10,
+          r: 0.6 + Math.random() * 1.9, v: 12 + Math.random() * 34, a: 0.25 + Math.random() * 0.6,
+          ph: Math.random() * 6.28, sw: 8 + Math.random() * 22, hue: Math.random() < 0.8 ? "240,204,120" : "134,201,162" };
+      };
+      var frame = function (t) {
+        if (!running) return;
+        var dt = Math.min((t - last) / 1000, 0.05); last = t;
+        ctx.clearRect(0, 0, W, H);
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i];
+          p.y -= p.v * dt; p.ph += dt * 1.4;
+          var x = p.x + Math.sin(p.ph) * p.sw;
+          var life = Math.max(0, Math.min(1, p.y / H));
+          var alpha = p.a * Math.min(1, life * 3) * (0.65 + 0.35 * Math.sin(p.ph * 2));
+          if (p.y < -10) { parts[i] = spawn(false); continue; }
+          var g = ctx.createRadialGradient(x, p.y, 0, x, p.y, p.r * 4);
+          g.addColorStop(0, "rgba(" + p.hue + "," + alpha.toFixed(3) + ")");
+          g.addColorStop(1, "rgba(" + p.hue + ",0)");
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(x, p.y, p.r * 4, 0, 6.2832); ctx.fill();
+        }
+        requestAnimationFrame(frame);
+      };
+      var sync = function () {
+        var should = visible && !document.hidden;
+        if (should && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+        else if (!should) running = false;
+      };
+      size();
+      if ("ResizeObserver" in window) new ResizeObserver(size).observe(hero); else window.addEventListener("resize", size);
+      if ("IntersectionObserver" in window) {
+        new IntersectionObserver(function (en) { visible = en[0].isIntersecting; sync(); }, { threshold: 0.01 }).observe(hero);
+      } else { visible = true; sync(); }
+      document.addEventListener("visibilitychange", sync);
+    }
+  });
+
+  /* Smart header: hides while scrolling down, returns when scrolling up */
+  if (header) {
+    var lastY = window.scrollY;
+    window.addEventListener("scroll", function () {
+      var y = window.scrollY;
+      var menuOpen = toggle && toggle.getAttribute("aria-expanded") === "true";
+      if (menuOpen || y < 240) header.classList.remove("is-hidden");
+      else if (y > lastY + 6) header.classList.add("is-hidden");
+      else if (y < lastY - 6) header.classList.remove("is-hidden");
+      lastY = y;
+    }, { passive: true });
+    header.addEventListener("focusin", function () { header.classList.remove("is-hidden"); });
+  }
+
   /* Footer year */
   var yearEl = document.getElementById("year");
   if (yearEl) yearEl.textContent = new Date().getFullYear();
